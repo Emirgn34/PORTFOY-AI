@@ -144,6 +144,8 @@ for (const [path, feature, action] of [
   ['/api/hedge-radar','hedge','state'], ['/api/hedge-radar/refresh','hedge','refresh'],
   ['/api/notifications/subscribe','automation','push'], ['/api/notifications/trigger','hedge','trigger'],
 ]) app.all(path, (req,res) => accountHandler({method:req.method,headers:req.headers,body:req.body,query:{feature,action}},res));
+// SOX tarayıcısı dryRun/at sorgu parametrelerini korur (Vercel rewrite davranışıyla aynı).
+app.all('/api/cron/sox-scanner', (req,res) => accountHandler({method:req.method,headers:req.headers,body:req.body,query:{...req.query,feature:'sox',action:'scan'}},res));
 
 function parseSymbols(req) {
   return String(req.query.symbols ?? '')

@@ -13,6 +13,7 @@ import hedgeRadarHandler from '../server/hedgeRadarApi.js';
 import newsScannerHandler from '../server/newsScannerApi.js';
 import tradeHandler from '../server/tradeApi.js';
 import newsHandler from '../server/newsApi.js';
+import soxHandler from '../server/soxApi.js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -36,6 +37,8 @@ function isDuplicate(error) {
 
 export default async function handler(req, res) {
   if (req.query?.feature === 'news') return newsHandler(req, res);
+  // SOXL/SOXS radarı: cron taraması (CRON_SECRET) + kullanıcı durum ekranı (JWT).
+  if (req.query?.feature === 'sox') return soxHandler(req, res);
   if (req.query?.feature === 'trade') return tradeHandler(req,res);
   if (req.query?.feature === 'news-scan') return newsScannerHandler(req, res);
   if (req.query?.feature === 'hedge') return hedgeRadarHandler(req, res);

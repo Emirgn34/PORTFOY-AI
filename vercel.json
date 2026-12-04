@@ -6,6 +6,7 @@
     { "source": "/api/trade/preferences", "destination": "/api/account?feature=trade&action=preferences" },
     { "source": "/api/trade/ingest", "destination": "/api/account?feature=trade&action=ingest" },
     { "source": "/api/news/scan", "destination": "/api/account?feature=news-scan" },
+    { "source": "/api/cron/sox-scanner", "destination": "/api/account?feature=sox&action=scan" },
     { "source": "/api/hedge-radar", "destination": "/api/account?feature=hedge&action=state" },
     { "source": "/api/hedge-radar/refresh", "destination": "/api/account?feature=hedge&action=refresh" },
     { "source": "/api/notifications/subscribe", "destination": "/api/account?feature=automation&action=push" },
