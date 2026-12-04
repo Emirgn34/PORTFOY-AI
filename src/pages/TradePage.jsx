@@ -4,6 +4,7 @@ import { tradeRequest } from '../services/trade.js';
 import NotificationSettings from '../components/NotificationSettings.jsx';
 import TradeStrategyPanel from '../components/TradeStrategyPanel.jsx';
 import TradeHistoryPanel from '../components/TradeHistoryPanel.jsx';
+import SoxRadarPanel from '../components/SoxRadarPanel.jsx';
 import { currentVideoStrategies } from '../utils/tradeStrategies.js';
 
 const PHONE_TOPICS = ['trade'];
@@ -11,6 +12,8 @@ const RISK_LABELS = { lower: 'Görece temkinli', medium: 'Dengeli', high: 'Agres
 const STATUS_LABELS = { ready: 'Koşullar uygun', watch: 'İzlemede', blocked: 'Veri / koşul bekleniyor' };
 const REQUIREMENT_LABELS = { available: 'Hazır', partial: 'Kısmi', missing: 'Eksik' };
 const panel = 'rounded-xl border border-navy-700 bg-navy-900 p-5';
+const TABS = [['current', 'Güncel Fırsatlar'], ['history', 'Geçmiş Tradeler'], ['sox', 'SOXL / SOXS Radar']];
+const TAB_KEYS = TABS.map(([key]) => key);
 
 function textOf(value) {
   return typeof value === 'string' ? value : value?.text || value?.label || value?.message || value?.title || '';
@@ -183,7 +186,11 @@ function TradeDetail({ candidate, now, status, onClose }) {
 }
 
 export default function TradePage() {
-  const [tab, setTab] = useState('current');
+  // Bildirimden gelen /trade?tab=sox doğrudan radar sekmesini açar.
+  const [tab, setTab] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    return TAB_KEYS.includes(requested) ? requested : 'current';
+  });
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -275,15 +282,18 @@ export default function TradePage() {
       <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-500"><Info size={15} className="mt-0.5 shrink-0" /> Süreler oynaklığa dayalı yaklaşık işlem penceresidir; doğrulanmış süre tahmini değildir. Eski veya doğrulanmamış veriyle canlı işlem sinyali üretilmez. Bu ekran otomatik alım satım yapmaz.</p>
     </section>
     <div role="tablist" aria-label="Trade görünümü" className="flex gap-2 rounded-xl border border-navy-700 bg-navy-900 p-1.5">
-      {[['current', 'Güncel Fırsatlar'], ['history', 'Geçmiş Tradeler']].map(([key, label]) => <button key={key} id={`trade-tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls={`trade-panel-${key}`} tabIndex={tab === key ? 0 : -1} onClick={() => selectTab(key)} onKeyDown={(event) => {
+      {TABS.map(([key, label]) => <button key={key} id={`trade-tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls={`trade-panel-${key}`} tabIndex={tab === key ? 0 : -1} onClick={() => selectTab(key)} onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
-        const next = event.key === 'Home' ? 'current' : event.key === 'End' ? 'history' : tab === 'current' ? 'history' : 'current';
+        const index = TAB_KEYS.indexOf(tab);
+        const next = event.key === 'Home' ? TAB_KEYS[0] : event.key === 'End' ? TAB_KEYS.at(-1)
+          : TAB_KEYS[(index + (event.key === 'ArrowRight' ? 1 : TAB_KEYS.length - 1)) % TAB_KEYS.length];
         selectTab(next);
         document.getElementById(`trade-tab-${next}`)?.focus();
-      }} className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-none sm:px-5 ${tab === key ? 'bg-accent/10 text-accent' : 'text-slate-400 hover:bg-navy-800 hover:text-ink'}`}>{label}</button>)}
+      }} className={`flex-1 rounded-lg px-2 py-2.5 text-xs font-medium sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex-none sm:px-5 ${tab === key ? 'bg-accent/10 text-accent' : 'text-slate-400 hover:bg-navy-800 hover:text-ink'}`}>{label}</button>)}
     </div>
-    {tab === 'history' ? <section id="trade-panel-history" role="tabpanel" aria-labelledby="trade-tab-history"><TradeHistoryPanel /></section> : <section id="trade-panel-current" role="tabpanel" aria-labelledby="trade-tab-current" className="space-y-5">
+    {tab === 'sox' ? <section id="trade-panel-sox" role="tabpanel" aria-labelledby="trade-tab-sox"><SoxRadarPanel /></section>
+      : tab === 'history' ? <section id="trade-panel-history" role="tabpanel" aria-labelledby="trade-tab-history"><TradeHistoryPanel /></section> : <section id="trade-panel-current" role="tabpanel" aria-labelledby="trade-tab-current" className="space-y-5">
     {error && <p role="alert" className="rounded-xl border border-loss/30 bg-loss/5 p-4 text-sm text-loss">{error}{data ? ' Son alınan veriler gösteriliyor; geçerlilik sürelerini kontrol edin.' : ''}</p>}
     {!data && !error && <p role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400"><Loader2 size={18} className="animate-spin" /> Trade verileri yükleniyor…</p>}
     {status && <section aria-label="Trade veri bağlantısı" className={`${panel} space-y-3`}>

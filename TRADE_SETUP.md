@@ -1,5 +1,34 @@
 # Trade önerileri kurulumu
 
+## 4 Aralık 2026: SOXL / SOXS gün içi radarı ('sox' bildirimleri)
+
+Trade sayfasında üçüncü sekme: **SOXL / SOXS Radar**. Bildirimden gelen bağlantı (`/trade?tab=sox`) doğrudan bu sekmeyi açar.
+
+**Nasıl çalışır:** cron-job.org dakikada bir `/api/cron/sox-scanner` adresini çağırır (ayrı Vercel fonksiyonu yok; `api/account.js?feature=sox&action=scan` rewrite'ı — 12 fonksiyon sınırı). Tarama `server/soxScanner.js`; indikatörler ve puanlama saf modüllerde (`server/soxIndicators.js`, `server/soxSignals.js`), seans saatleri `src/utils/soxSession.js` (America/New_York bazlı, ekranda TSİ). Bildirimler mevcut zincire bağlıdır: `notification_events` (topic `sox`) → `deliverNotifications` → Web Push.
+
+**Kurulum:**
+
+1. Supabase SQL Editor'da `supabase/migrations/20261204_sox_radar.sql` çalıştırın (tekrar çalıştırılabilir). `sox` bildirim konusunu, `sox_session_state` ve `sox_signals` tablolarını ve atomik yayın fonksiyonlarını ekler.
+2. Alpaca'da ücretsiz hesap açın → **Paper** hesabı → API Keys. Vercel'e (VITE_ öneki olmadan) `APCA_API_KEY_ID` ve `APCA_API_SECRET_KEY` ekleyin. Veri `feed=iex` ile çekilir; ücretli plan gerekmez.
+3. `CRON_SECRET` en az 32 karakter olmalı (Kalkan ile aynı değişken).
+4. cron-job.org → yeni görev:
+   - URL: `https://<site>/api/cron/sox-scanner`, yöntem GET, her dakika.
+   - Advanced → Headers: `Authorization: Bearer <CRON_SECRET>`.
+   - Kota için zamanlamayı hafta içi **12:00–21:59 UTC** ile sınırlayın (yaz ve kış saatinde 08:00–17:00 ET'yi kapsar). Piyasa kapalıyken uç nokta zaten DB'ye ve dış API'lere dokunmadan `{ "status": "market_closed" }` döner.
+5. Telefonda Trade → SOXL / SOXS Radar → bildirim kutusunda **SOXL/SOXS gün içi sinyalleri** konusunu kaydedin.
+
+**Test (piyasa kapalıyken de):**
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" "https://<site>/api/cron/sox-scanner?dryRun=true"
+```
+
+`dryRun=true` hiçbir sinyal/durum yazmaz ve bildirim göndermez. Piyasa kapalıysa son seansı 5 dk mum mum, ileriye bakmadan yeniden oynatır ve `replay.signals` içinde "o gün ne gönderilirdi" listesini döndürür. Belirli bir anı denemek için `&at=2026-12-03T15:05:20Z` ekleyin. (Takvim önbelleği boşsa dryRun da onu doldurabilir; 12 saat kuralı yine geçerlidir.)
+
+**Kurallar özeti:** 08:15 ve 09:15 ET hazırlık bildirimi (günde bir kez her biri) · 09:30–09:45 ET açılış bandı kaydı, işlem yok · 09:45–11:30 ve 14:30–15:45 ET eşik ≥ 75 · 11:30–14:30 ET eşik ≥ 90 ve RVOL ≥ 1,8x · yüksek etkili ABD verisinin ±15 dk'sı kilit · 15:50 ET tek seferlik kapanış uyarısı · aynı yönde 30 dk bekleme. Stop, SOXX geçersizlik mesafesinin (VWAP'ın 0,1 ATR ötesi, 0,5–1,2 ATR aralığında) 3x karşılığıdır ve %3,5'i geçmez; TP1 = 1,5R, TP2 = 2,5R.
+
+**Bilinen sınırlar:** IEX konsolide hacmin küçük bir kısmıdır — VWAP ve RVOL IEX hacmiyle hesaplanır. Forex Factory takvimi günde en fazla 2 kez çekilir; kaynak engellerse eski önbellekle devam edilir ve ekranda belirtilir. NYSE tatil listesi 2026–2027 için koddadır; sonrası için listeye eklenmeli (Alpaca `/v2/clock` ek güvencedir). Eşikler ve stop kuralı canlı veriyle henüz doğrulanmadı — ilk haftalarda `sox_signals` geçmişini sonuçlarla karşılaştırın.
+
 ## 14 Kasım 2026: geçmiş tradeler ve ileriye dönük sonuç takibi
 
 Trade içinde **Güncel Fırsatlar / Geçmiş Tradeler** sekmeleri bulunur. Yeni
