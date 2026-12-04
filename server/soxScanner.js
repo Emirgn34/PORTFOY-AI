@@ -273,7 +273,7 @@ export async function readSoxRadarState(sb, { now = Date.now(), env = process.en
   const livePhase = getSessionPhase(now, { macroEvents });
   return {
     serverTime: new Date(now).toISOString(),
-    configured: { alpaca: alpacaConfigured(env), cron: Boolean(env.CRON_SECRET && env.CRON_SECRET.length >= 32) },
+    configured: { alpaca: alpacaConfigured(env), cron: Boolean((env.SOX_CRON_SECRET || env.CRON_SECRET)?.length >= 32) },
     session: {
       tradingDate: phase.tradingDate, isTradingDay: phase.isTradingDay, phase: livePhase.phase, label: livePhase.label,
       threshold: livePhase.rule, lockout: livePhase.lockoutEvent, earlyClose: phase.earlyClose,

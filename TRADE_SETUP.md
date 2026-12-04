@@ -10,17 +10,17 @@ Trade sayfasında üçüncü sekme: **SOXL / SOXS Radar**. Bildirimden gelen ba�
 
 1. Supabase SQL Editor'da `supabase/migrations/20261204_sox_radar.sql` çalıştırın (tekrar çalıştırılabilir). `sox` bildirim konusunu, `sox_session_state` ve `sox_signals` tablolarını ve atomik yayın fonksiyonlarını ekler.
 2. Alpaca'da ücretsiz hesap açın → **Paper** hesabı → API Keys. Vercel'e (VITE_ öneki olmadan) `APCA_API_KEY_ID` ve `APCA_API_SECRET_KEY` ekleyin. Veri `feed=iex` ile çekilir; ücretli plan gerekmez.
-3. `CRON_SECRET` en az 32 karakter olmalı (Kalkan ile aynı değişken).
+3. Vercel'e en az 32 karakterlik ayrı bir `SOX_CRON_SECRET` ekleyin (Kalkan'ın `CRON_SECRET`'ı gizli olduğu ve GitHub'da da kullanıldığı için ona dokunulmaz). Tanımlanmazsa `CRON_SECRET` kullanılır.
 4. cron-job.org → yeni görev:
    - URL: `https://<site>/api/cron/sox-scanner`, yöntem GET, her dakika.
-   - Advanced → Headers: `Authorization: Bearer <CRON_SECRET>`.
+   - Advanced → Headers: `Authorization: Bearer <SOX_CRON_SECRET>`.
    - Kota için zamanlamayı hafta içi **12:00–21:59 UTC** ile sınırlayın (yaz ve kış saatinde 08:00–17:00 ET'yi kapsar). Piyasa kapalıyken uç nokta zaten DB'ye ve dış API'lere dokunmadan `{ "status": "market_closed" }` döner.
 5. Telefonda Trade → SOXL / SOXS Radar → bildirim kutusunda **SOXL/SOXS gün içi sinyalleri** konusunu kaydedin.
 
 **Test (piyasa kapalıyken de):**
 
 ```bash
-curl -H "Authorization: Bearer $CRON_SECRET" "https://<site>/api/cron/sox-scanner?dryRun=true"
+curl -H "Authorization: Bearer $SOX_CRON_SECRET" "https://<site>/api/cron/sox-scanner?dryRun=true"
 ```
 
 `dryRun=true` hiçbir sinyal/durum yazmaz ve bildirim göndermez. Piyasa kapalıysa son seansı 5 dk mum mum, ileriye bakmadan yeniden oynatır ve `replay.signals` içinde "o gün ne gönderilirdi" listesini döndürür. Belirli bir anı denemek için `&at=2026-12-03T15:05:20Z` ekleyin. (Takvim önbelleği boşsa dryRun da onu doldurabilir; 12 saat kuralı yine geçerlidir.)

@@ -3,7 +3,9 @@
  * (Vercel Hobby 12 fonksiyon sınırı nedeniyle ayrı fonksiyon açılmaz).
  *
  *  GET|POST /api/cron/sox-scanner[?dryRun=true[&at=ISO]]
- *      → feature=sox&action=scan · Authorization: Bearer ${CRON_SECRET}
+ *      → feature=sox&action=scan · Authorization: Bearer ${SOX_CRON_SECRET}
+ *        (SOX_CRON_SECRET yoksa CRON_SECRET; ayrı anahtar Kalkan'ın sırrını
+ *        cron-job.org'a taşımadan kurulum yapılabilsin diye vardır)
  *  GET /api/account?feature=sox&action=state
  *      → oturum açmış kullanıcı (Supabase JWT) için radar durumu
  *
@@ -14,6 +16,10 @@ import { automationDb } from './automationDb.js';
 import { validCronSecret } from './cronAuth.js';
 import { getSessionPhase } from '../src/utils/soxSession.js';
 import { readSoxRadarState, runSoxScan, SoxConfigError } from './soxScanner.js';
+
+export function soxCronSecret(env) {
+  return env.SOX_CRON_SECRET || env.CRON_SECRET;
+}
 
 function bearer(req) {
   return /^Bearer (.+)$/.exec(String(req.headers?.authorization ?? ''))?.[1] ?? null;
@@ -27,7 +33,7 @@ export function createSoxHandler({ getDb = automationDb, scan = runSoxScan, read
     if (action === 'scan') {
       if (!['GET', 'POST'].includes(req.method)) return res.status(405).json({ error: 'Yöntem desteklenmiyor.' });
       // Yetki her şeyden önce: geçersiz çağrı ne DB'ye ne Alpaca'ya ulaşır.
-      if (!validCronSecret(bearer(req), env.CRON_SECRET)) return res.status(401).json({ error: 'Geçersiz otomasyon kimliği.' });
+      if (!validCronSecret(bearer(req), soxCronSecret(env))) return res.status(401).json({ error: 'Geçersiz otomasyon kimliği.' });
       const dryRun = String(req.query?.dryRun ?? '') === 'true';
       const now = clock();
       if (!dryRun) {

@@ -207,6 +207,14 @@ test('cron API: yanlış secret 401 ve DB yok; piyasa kapalıysa ağ/DB olmadan 
   assert.equal(scans.length, 2); assert.equal(scans[1].dryRun, false);
 });
 
+test('cron API: ayrı SOX_CRON_SECRET varsa o geçerlidir, Kalkan sırrı kabul edilmez', async () => {
+  const kalkan = 'k'.repeat(40);
+  const handler = createSoxHandler({ env: { CRON_SECRET: kalkan, SOX_CRON_SECRET: SECRET }, clock: () => ET('2026-12-05', 10, 0), getDb: () => ({}) });
+  const call = async (secret) => { const res = response(); await handler({ method: 'GET', headers: { authorization: `Bearer ${secret}` }, query: { action: 'scan' } }, res); return res.statusCode; };
+  assert.equal(await call(SECRET), 200);
+  assert.equal(await call(kalkan), 401);
+});
+
 test('durum API: oturum gerekir', async () => {
   const handler = createSoxHandler({ env: {}, getDb: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }), readState: async () => ({ ok: true }) });
   const res = response();
