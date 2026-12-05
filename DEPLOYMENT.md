@@ -1,5 +1,38 @@
 # PortföyAI devreye alma ve kurulum kontrol listesi
 
+## 5 Aralık 2026: haber arşivi ve ücretsiz plan tüketimi
+
+Supabase SQL Editor'da önce `supabase/migrations/20261205_news_retention.sql`,
+ardından AYRI çalıştırma olarak `supabase/news-retention-initial-cleanup.sql`
+uygulanır. İkinci dosya 30 günden eski haberleri kalıcı olarak kaldırır; son 30 günü
+tek işlem içinde koruyarak tablo/indeks alanını geri alır. Haber tablosu kısa süre
+kilitlenir; 5 saniyede kilit alınamazsa işlem veri değiştirmeden hata verir.
+Başarısız işlem açık kalırsa `ROLLBACK;` çalıştırıp yeniden deneyin.
+
+Tarihi olmayan haberlerde `created_at` esas alınır. İlk temizlik sonrası tablo ve
+veritabanı boyutları sonuçta görünür. Mevcut trafik kullanımını azaltmaz; egress
+kısıtlaması kota yenilenene kadar sürebilir. İlk temizlikten sonraki haftalık
+çalışmalar arasında arşiv yaklaşık 30–37 günlük haber içerebilir.
+
+Aday motorunun katalizör/konsensüs penceresi 21 gündür; haftalık temizlik ile
+saklama süresi aynı şey değildir. Bu nedenle 30 günlük saklama seçilmiştir.
+30 günden eski haberler bazı güvenilirlik/kanıt hesaplarına hâlâ girdi olabilir;
+bu değişiklik skorların veya kârlılığın değişmeyeceği anlamına gelmez. Mevcut
+analiz ve fiyat geçmişi tabloları korunur, ancak yeni analizlerin haber girdisi
+daralır. Kullanıcının önceki 7 günlük kurulumu uygulayıp uygulamadığı ayrıca
+kontrol edilmelidir; yeniden kurulum silinmiş eski haberleri geri getirmez.
+
+`portfoyai-news-retention` işi her pazar 01:00 UTC / Türkiye 04:00'te eskileri siler.
+Kurulum tekrar çalıştırıldığında ikinci bir iş açılmaz. Eski tarihli RSS haberleri
+DB insert trigger'ında ve toplayıcıda elenir; tarihsizler eklenme tarihiyle tutulur.
+Portföyler, hesaplar ve analiz geçmişleri temizlik kapsamına dahil değildir.
+
+Kod yayını/GitHub güncellemesi ayrıca gerekir: iki toplayıcı yalnızca gelen haber
+kimliklerini kısa sorgularla kontrol eder, hisse başına tüm arşiv kimliklerini
+indirmez. Giriş ekranı 402 kota ve 429 hız sınırı hatalarını şifre hatasından ayırır.
+Bu değişikliklerin toplam kota tüketimini ne kadar düşürdüğü canlı Usage
+raporuyla doğrulanmalıdır; 5 GB altında kalma garantisi değildir.
+
 ## 14 Kasım 2026: normal haberler, News to Trading ve Trade fiyatları
 
 Yalnızca mevcut uygulamanın kod yayını gerekir; ek SQL, ücretli haber servisi veya

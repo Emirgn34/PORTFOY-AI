@@ -15,6 +15,7 @@
 import YahooFinance from 'yahoo-finance2';
 import { mapQuote, fetchNewsForSymbolRaw, addTurkishTitles, FX_SYMBOLS } from './marketData.js';
 import { buildNewsSignals } from './newsHeuristics.js';
+import { existingNewsIds, recentNewsArticles } from './newsArchive.js';
 import { buildCandidates, CANDIDATE_UNIVERSE } from './candidateBuilder.js';
 import { scoreAndRankCandidates } from '../src/utils/opportunityScoringCore.js';
 import { getUsUniverse } from './usUniverse.js';
@@ -182,14 +183,11 @@ async function collectNews(symbols, { translateFor = new Set() } = {}) {
   let total = 0;
   await mapLimit(symbols, 5, async (symbol) => {
     try {
-      const articles = await fetchNewsForSymbolRaw(yahooFinance, symbol);
+      const articles = recentNewsArticles(await fetchNewsForSymbolRaw(yahooFinance, symbol));
       if (articles.length === 0) return;
 
       // Yalnızca veritabanında olmayan makaleler işlenir
-      const existing = await sb(
-        `news?symbol=eq.${encodeURIComponent(symbol)}&select=id`
-      );
-      const known = new Set(existing.map((r) => r.id));
+      const known = await existingNewsIds(sb, articles);
       const unseen = articles.filter((a) => !known.has(a.id));
       const fresh = translateFor.has(symbol) ? await addTurkishTitles(unseen, symbol) : unseen;
       if (fresh.length === 0) return;
@@ -842,10 +840,9 @@ async function collectNewsRaw(symbols) {
   let total = 0;
   await mapLimit(symbols, 5, async (symbol) => {
     try {
-      const articles = await fetchNewsForSymbolRaw(yahooFinance, symbol);
+      const articles = recentNewsArticles(await fetchNewsForSymbolRaw(yahooFinance, symbol));
       if (articles.length === 0) return;
-      const existing = await sb(`news?symbol=eq.${encodeURIComponent(symbol)}&select=id`);
-      const known = new Set((existing ?? []).map((r) => r.id));
+      const known = await existingNewsIds(sb, articles);
       const fresh = articles.filter((a) => !known.has(a.id));
       if (fresh.length === 0) return;
       await sb('news', {

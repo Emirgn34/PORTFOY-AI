@@ -166,7 +166,7 @@ create table if not exists fx_rates (
   updated_at timestamptz not null default now()
 );
 
--- Haber arşivi (yeniler eklenir, eskiler silinmez)
+-- Haber arşivi (30 günlük saklama ve haftalık temizlik: 20261205_news_retention.sql)
 create table if not exists news (
   id text primary key,
   symbol text not null,

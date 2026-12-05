@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Lock, User, Loader2 } from 'lucide-react';
 import { signIn } from '../services/auth.js';
+import { signInErrorMessage } from '../utils/authErrors.js';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -17,9 +18,12 @@ export default function LoginPage() {
     if (!username.trim() || !password) return;
     setSubmitting(true);
     setError(null);
-    const { error } = await signIn(username, password);
-    if (error) {
-      setError('Kullanıcı adı veya parola hatalı.');
+    try {
+      const { error } = await signIn(username, password);
+      if (error) setError(signInErrorMessage(error));
+    } catch (error) {
+      setError(signInErrorMessage(error));
+    } finally {
       setSubmitting(false);
     }
     // Başarılıysa AuthContext oturum değişimini yakalar ve uygulama açılır.
