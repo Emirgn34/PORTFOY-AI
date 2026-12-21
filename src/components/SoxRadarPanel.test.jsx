@@ -59,3 +59,24 @@ test('API hatası kullanıcıya gösterilir', async () => {
   render(<SoxRadarPanel />);
   expect(await screen.findByRole('alert')).toHaveTextContent('SQL kurulumu');
 });
+
+test('sinyal geçmişi her sinyalin sonucunu ve özeti gösterir; az örnekte uyarır', async () => {
+  const base = payload().signals[0];
+  const exitAt = new Date().toISOString();
+  fetchSoxRadarState.mockResolvedValue(payload({
+    signals: [
+      { ...base, id: 'a', outcome: null },
+      { ...base, id: 'b', outcome: { status: 'tp1', returnPct: 4.5, exitAt } },
+      { ...base, id: 'c', outcome: { status: 'stop', returnPct: -3, exitAt } },
+      { ...base, id: 'd', outcome: { status: 'eod', returnPct: 0.4, exitAt } },
+      { ...base, id: 'e', outcome: { status: 'no_data' } },
+    ],
+    performance: { tp1: 1, stop: 1, eod: 1, noData: 1, open: 1, resolved: 3, wins: 2, winRatePct: 67, averageNetPct: 0.53, costPct: 0.1 },
+  }));
+  render(<SoxRadarPanel />);
+  const history = await screen.findByRole('region', { name: 'Sinyal geçmişi' });
+  for (const label of ['Takipte', 'Hedefe ulaştı', 'Stop oldu', 'Kapanışta çıktı', 'Veri yok']) expect(within(history).getByText(label)).toBeInTheDocument();
+  expect(within(history).getByText('%67')).toBeInTheDocument();
+  expect(within(history).getByText('1 takipte · 1 veri yok')).toBeInTheDocument();
+  expect(within(history).getByText(/güvenilir bir başarı oranı için az/)).toBeInTheDocument();
+});

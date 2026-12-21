@@ -9,6 +9,7 @@
  *  4. Sinyal / hazırlık / kapanış bildirimlerini atomik SQL fonksiyonlarıyla
  *     MEVCUT notification_events tablosuna ekler ve mevcut Web Push
  *     teslimatını (deliverNotifications, topic='sox') tetikler.
+ *  5. Önceki sinyallerin sonucunu (TP1 / stop / kapanış) işler (soxOutcomes.js).
  *
  * dryRun: hiçbir sinyal/durum yazmaz, bildirim göndermez; piyasa kapalıysa son
  * seansı mum mum yeniden oynatır ve "o gün ne gönderilirdi" listesini döndürür.
@@ -19,11 +20,14 @@ import { alpacaConfigured, fetchBars, fetchMarketClock, fetchSnapshots, SOX_SYMB
 import { loadMacroCalendar, upcomingMacroEvents } from './soxMacro.js';
 import { COOLDOWN_MINUTES, evaluateMarket, replaySession } from './soxSignals.js';
 import { rangeHighLow } from './soxIndicators.js';
+import { summarizeOutcomes, updateSignalOutcomes } from './soxOutcomes.js';
 import {
   getSessionPhase, MINUTE, PHASES, previousTradingDay, tradingDayInfo, zonedParts, zonedTimeToUtc, formatTsi, etMinuteToTsi,
 } from '../src/utils/soxSession.js';
 
 export const SCAN_BUDGET_MS = 3500;
+/** Sonuç takibi sinyal yayınından SONRA, kendi süresiyle çalışır; sinyali geciktirmez. */
+const OUTCOME_BUDGET_MS = 2500;
 export const SIGNAL_TTL_MS = 20 * 60_000;
 export const NOTIFICATION_URL = '/trade?tab=sox';
 
@@ -256,17 +260,23 @@ export async function runSoxScan({
     // kira süresi dolunca bir sonraki teslim turunda yeniden denenir.
     result.delivery = await withTimeout(deliver(sb, { topics: ['sox'] }).catch((error) => ({ error: error.message })), Math.max(500, deadline - Date.now()));
   }
-  return { ...result, candidate: candidate ? { ticker: candidate.ticker, score: candidate.score } : null, elapsedMs: Date.now() - started };
+  // Sonuç takibi yan iştir: hatası taramayı başarısız saydırmaz, sonraki tur tekrar dener.
+  const outcomes = await updateSignalOutcomes(sb, { now, env, fetchImpl, signal: AbortSignal.timeout(OUTCOME_BUDGET_MS) })
+    .catch((error) => { console.error('[sox-outcomes]', error?.message); return { error: error?.message }; });
+  return { ...result, outcomes, candidate: candidate ? { ticker: candidate.ticker, score: candidate.score } : null, elapsedMs: Date.now() - started };
 }
 
 /** Arayüz için durum: son anlık görüntü, günün sinyalleri, makro takvim. */
 export async function readSoxRadarState(sb, { now = Date.now(), env = process.env } = {}) {
   const phase = getSessionPhase(now);
-  const [stateRows, signals, macro] = await Promise.all([
+  const [stateRows, signals, outcomeRows, macro] = await Promise.all([
     sb.from('sox_session_state').select('trading_date,orb_high,orb_low,orb_final,premarket_sent,eod_sent,last_signal_ticker,last_signal_at,last_snapshot,updated_at')
       .order('trading_date', { ascending: false }).limit(1).then(checked),
-    sb.from('sox_signals').select('id,trading_date,direction,ticker,score,phase,entry,entry_low,entry_high,stop_loss,stop_pct,tp1,tp2,reason,created_at')
+    sb.from('sox_signals').select('id,trading_date,direction,ticker,score,phase,entry,entry_low,entry_high,stop_loss,stop_pct,tp1,tp2,reason,created_at,outcome:data->outcome')
       .order('created_at', { ascending: false }).limit(30).then(checked),
+    // Özet için yalnız iki küçük alan çekilir (Supabase trafik kotası).
+    sb.from('sox_signals').select('status:data->outcome->>status,return_pct:data->outcome->>returnPct')
+      .order('created_at', { ascending: false }).limit(500).then(checked),
     loadMacroCalendar(sb, { now, allowRefresh: false }).catch(() => ({ events: [], status: 'unavailable', fetchedAt: null })),
   ]);
   const macroEvents = macro.events ?? [];
@@ -280,6 +290,7 @@ export async function readSoxRadarState(sb, { now = Date.now(), env = process.en
     },
     state: stateRows?.[0] ?? null,
     signals: signals ?? [],
+    performance: summarizeOutcomes(outcomeRows),
     macro: { status: macro.status, fetchedAt: macro.fetchedAt, upcoming: upcomingMacroEvents(macroEvents, now, { limit: 8 }) },
   };
 }

@@ -16,6 +16,32 @@ const PHASE_TONE = {
   MACRO_LOCKOUT: 'bg-loss/10 text-loss', ORB_RECORDING: 'bg-accent/10 text-accent', EOD_EXIT_ALERT: 'bg-loss/10 text-loss',
 };
 
+const OUTCOMES = {
+  tp1: ['Hedefe ulaştı', 'bg-gain/10 text-gain'], stop: ['Stop oldu', 'bg-loss/10 text-loss'],
+  eod: ['Kapanışta çıktı', 'bg-accent/10 text-accent'], no_data: ['Veri yok', 'bg-navy-800 text-slate-400'],
+};
+const MIN_SAMPLE = 30;
+
+function Outcome({ value }) {
+  const [label, tone] = OUTCOMES[value?.status] ?? ['Takipte', 'bg-amber-400/10 text-amber-400'];
+  return <><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${tone}`}>{label}</span>
+    {finite(value?.returnPct) && <p className={`mt-1 text-xs tabular-nums ${value.returnPct > 0 ? 'text-gain' : 'text-loss'}`}>{pct(value.returnPct)}{value.exitAt ? <span className="text-slate-500"> · {formatTsi(value.exitAt)}</span> : null}</p>}</>;
+}
+
+function Performance({ data }) {
+  if (!data) return null;
+  return <div className="mb-4 space-y-3 rounded-lg border border-navy-700 bg-navy-850 p-3">
+    {data.resolved > 0 ? <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Metric label="Sonuçlanan sinyal" value={data.resolved} hint={[data.open && `${data.open} takipte`, data.noData && `${data.noData} veri yok`].filter(Boolean).join(' · ') || undefined} />
+      <Metric label="Kazanan" value={`%${data.winRatePct}`} hint={`${data.wins} / ${data.resolved}`} />
+      <Metric label="Ortalama sonuç" value={pct(data.averageNetPct)} tone={data.averageNetPct > 0 ? 'text-gain' : 'text-loss'} hint={`sinyal başına, %${num(data.costPct, 1)} maliyet düşülmüş`} />
+      <Metric label="Hedef / Stop / Kapanış" value={`${data.tp1} / ${data.stop} / ${data.eod}`} />
+    </dl> : <p className="text-sm text-slate-400">Henüz sonuçlanan sinyal yok.</p>}
+    {data.resolved > 0 && data.resolved < MIN_SAMPLE && <p className="text-xs text-amber-400">{data.resolved} sinyal, güvenilir bir başarı oranı için az.</p>}
+    <p className="text-[11px] leading-relaxed text-slate-500">Sonuç hesabı: sinyal fiyatından alınır; TP1, stop ya da kapanışa 10 dk kala çıkılır, hangisi önce gelirse. Aynı dakikada ikisi de görülürse stop sayılır. Gerçek alım satım değil, model takibidir.</p>
+  </div>;
+}
+
 function Metric({ label, value, tone = 'text-ink', hint }) {
   return <div><dt className="text-xs text-slate-400">{label}</dt><dd className={`mt-1 text-sm font-semibold tabular-nums ${tone}`}>{value}</dd>{hint && <p className="mt-0.5 text-[11px] text-slate-500">{hint}</p>}</div>;
 }
@@ -180,11 +206,13 @@ export default function SoxRadarPanel() {
 
     {data && <section className={panel} aria-label="Sinyal geçmişi">
       <h4 className="mb-3 font-semibold text-ink">Sinyal geçmişi</h4>
-      {signals.length ? <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"><table className="w-full min-w-[720px] text-left text-sm">
-        <thead className="text-xs text-slate-400"><tr><th className="whitespace-nowrap pb-2 pr-3 font-medium">Saat (TSİ)</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Fon</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Skor</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Giriş bandı</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Stop</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">TP1 / TP2</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Gerekçe</th></tr></thead>
+      {signals.length > 0 && <Performance data={data.performance} />}
+      {signals.length ? <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"><table className="w-full min-w-[840px] text-left text-sm">
+        <thead className="text-xs text-slate-400"><tr><th className="whitespace-nowrap pb-2 pr-3 font-medium">Saat (TSİ)</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Fon</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Sonuç</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Skor</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Giriş bandı</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Stop</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">TP1 / TP2</th><th className="whitespace-nowrap pb-2 pr-3 font-medium">Gerekçe</th></tr></thead>
         <tbody>{signals.map((row) => <tr key={row.id} className="border-t border-navy-700 align-top">
           <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-slate-300">{formatTsi(row.created_at, { withDate: row.trading_date !== live.tradingDate })}</td>
           <td className="whitespace-nowrap py-2.5 pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${row.direction === 'bull' ? 'bg-gain/10 text-gain' : 'bg-loss/10 text-loss'}`}>{row.ticker} AL</span></td>
+          <td className="whitespace-nowrap py-2.5 pr-3"><Outcome value={row.outcome} /></td>
           <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-ink">{row.score}</td>
           <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-ink">{num(row.entry_low)}–{num(row.entry_high)}</td>
           <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-loss">{num(row.stop_loss)} <span className="text-xs text-slate-500">(−%{num(row.stop_pct)})</span></td>

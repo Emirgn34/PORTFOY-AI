@@ -27,6 +27,8 @@ curl -H "Authorization: Bearer $SOX_CRON_SECRET" "https://<site>/api/cron/sox-sc
 
 **Kurallar özeti:** 08:15 ve 09:15 ET hazırlık bildirimi (günde bir kez her biri) · 09:30–09:45 ET açılış bandı kaydı, işlem yok · 09:45–11:30 ve 14:30–15:45 ET eşik ≥ 75 · 11:30–14:30 ET eşik ≥ 90 ve RVOL ≥ 1,8x · yüksek etkili ABD verisinin ±15 dk'sı kilit · 15:50 ET tek seferlik kapanış uyarısı · aynı yönde 30 dk bekleme. Stop, SOXX geçersizlik mesafesinin (VWAP'ın 0,1 ATR ötesi, 0,5–1,2 ATR aralığında) 3x karşılığıdır ve %3,5'i geçmez; TP1 = 1,5R, TP2 = 2,5R.
 
+**Sonuç takibi (21 Aralık 2026):** Her taramada önceki sinyallerin sonucu 1 dk mumlarla hesaplanır (`server/soxOutcomes.js`): TP1, stop ya da kapanışa 10 dk kala çıkış, hangisi önce gelirse; aynı mumda ikisi birden görülürse stop. Kesinleşen sonuç `sox_signals.data->outcome` içine yazılır; ek SQL gerekmez. Cron kaçırılan günler sonraki seansta tamamlanır. Özetteki ortalama, %0,1 gidiş-dönüş maliyet varsayımıyla nettir.
+
 **Bilinen sınırlar:** IEX konsolide hacmin küçük bir kısmıdır — VWAP ve RVOL IEX hacmiyle hesaplanır. Forex Factory takvimi günde en fazla 2 kez çekilir; kaynak engellerse eski önbellekle devam edilir ve ekranda belirtilir. NYSE tatil listesi 2026–2027 için koddadır; sonrası için listeye eklenmeli (Alpaca `/v2/clock` ek güvencedir). Eşikler ve stop kuralı canlı veriyle henüz doğrulanmadı — ilk haftalarda `sox_signals` geçmişini sonuçlarla karşılaştırın.
 
 ## 14 Kasım 2026: geçmiş tradeler ve ileriye dönük sonuç takibi
